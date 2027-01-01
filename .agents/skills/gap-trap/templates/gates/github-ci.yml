@@ -1,0 +1,179 @@
+# Reference CI for the gap-trap gates (GitHub Actions). ADAPT: the install
+# and test commands, the working directory, and the Node setup if the repo
+# is not Node. Make `gates`, `proven-red`, `pr-acceptance`, `dependencies`,
+# `docs`, and `tamper` required checks in branch protection; a check nobody requires is advice.
+# Secret scanning and SAST are not jobs here: on GitHub turn on secret
+# scanning with push protection and CodeQL default setup (setup does it
+# with `gh api`); elsewhere add gitleaks and semgrep jobs.
+name: CI
+
+on:
+  pull_request:
+    # labeled/unlabeled re-run the tamper job when a maintainer adds
+    # gate-change-approved; a manual re-run reuses the old label list.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  push:
+    branches: [main]            # ADAPT: the default branch
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  # P1: the body quotes the issue's acceptance lines, which the Spec review
+  # axis judges the diff against. A feat PR also names its spec. Fork PRs
+  # and bots are exempt. A docs-only PR (scope.sh tier `docs`) is exempt too,
+  # because AGENTS.md P1 lets it land without an issue. scope.sh writes the
+  # PR's route to the job summary.
+  pr-acceptance:
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.type != 'Bot'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Scope
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: sh scripts/scope.sh "$BASE" "$HEAD"
+      - name: PR body has acceptance lines, and a spec on a feat
+        if: steps.scope.outputs.tier != 'docs'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: sh scripts/pr-body-check.sh
+      # Each [A<n>] acceptance line names a test this PR adds or changes.
+      - name: Acceptance lines trace to tests
+        if: steps.scope.outputs.tier != 'docs'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: sh scripts/acceptance-trace.sh "$BASE" "$HEAD"
+
+  # C1: a manifest that gains a line needs a '## Dependencies' reason. Its
+  # own job with no bot exemption: a job skipped by `if:` reads as passing,
+  # and bots (Renovate, an agent's GitHub App) add dependencies too.
+  dependencies:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: New dependencies are justified
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: sh scripts/dependency-gate.sh "$BASE" "$HEAD"
+
+  # P10: a feat or fix that changes code changes a doc with it, or explains
+  # why not under a '## Docs' heading in the PR body. Bots are not exempt: a
+  # job skipped by `if:` reads as passing, and an agent's GitHub App is a bot.
+  docs:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Docs move with behavior
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: sh scripts/docs-gate.sh "$BASE" "$HEAD"
+
+  # Gates, baselines, configs, instruction files, deleted tests, skip markers,
+  # and weakened assertions fail unless the `gate-change-approved` label is on
+  # the PR and the last person to apply it is in the GT_APPROVERS repo variable
+  # (space-separated logins). Anyone with triage access can add a label,
+  # including the token an agent runs with, so the label alone proves nothing.
+  # CODEOWNERS on the protected paths plus "require review from code owners"
+  # in branch protection covers the file changes a second time.
+  tamper:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check who approved a gate change
+        id: approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          APPROVERS: ${{ vars.GT_APPROVERS }}
+          HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'gate-change-approved') }}
+        run: |
+          [ "$HAS_LABEL" = true ] || { echo "approved=" >> "$GITHUB_OUTPUT"; exit 0; }
+          who=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/events" \
+            --jq '.[] | select(.event == "labeled" and .label.name == "gate-change-approved") | .actor.login' | tail -n 1)
+          ok=''
+          if [ -n "$who" ]; then
+            case " $APPROVERS " in *" $who "*) ok=1 ;; esac
+          fi
+          echo "gate-change-approved applied by ${who:-nobody}; in GT_APPROVERS: $([ -n "$ok" ] && echo yes || echo no)"
+          echo "approved=${ok:-}" >> "$GITHUB_OUTPUT"
+      - name: No gate, baseline, or test weakening
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          GT_GATE_CHANGE_APPROVED: ${{ steps.approval.outputs.approved }}
+        run: sh scripts/tamper-gate.sh "$BASE" "$HEAD"
+
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The instruction gate checks that cited commit hashes exist.
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci                       # ADAPT
+      - run: npm run gates                # ADAPT: unit tests, build/type check, blocking lints
+
+  proven-red:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci                       # ADAPT
+      # P2 by machine: the tests this range changed must fail on the code
+      # the range replaces. Then the mutation smoke proves existing tests
+      # can fail at all.
+      # The title goes through env, never into the script text: it is
+      # attacker-controlled on a fork PR.
+      - name: Changed tests go red on the pre-change code
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.event.after }}
+        run: node scripts/proven-red.mjs "$BASE" "$HEAD" --title "$PR_TITLE"   # ADAPT: sh scripts/proven-red.sh for the shell port
+      # A new test that fails on one run in five is noise the next agent
+      # learns to ignore. Each changed test runs five times at head.
+      - name: Changed tests are deterministic
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.event.after }}
+        run: sh scripts/flake-check.sh "$BASE" "$HEAD"
+      - run: sh scripts/mutation-smoke.sh   # ADAPT, or drop until .mutation-targets exists

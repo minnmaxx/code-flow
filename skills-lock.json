@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "gap-trap": {
+      "commit": "70d79dd63dbeaae0a17c1ead8444adda803016b5",
+      "computedHash": "2f3998e56353e2371477cd85e5500c36a2cdbaeca3736581de4792bf9a914265",
+      "skillPath": "gap-trap/SKILL.md",
+      "source": "pliablepixels/gap-trap",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
