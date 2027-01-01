@@ -1,0 +1,9 @@
+files_over_400 0
+internal_module_mocks 2
+weak_assertions 5
+fixed_sleeps 0
+ruff_I001 2
+ruff_UP012 1
+ruff_UP017 2
+ruff_other 0
+mypy_test_errors 3
