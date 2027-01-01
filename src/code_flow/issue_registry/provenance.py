@@ -6,8 +6,6 @@ import hashlib
 
 from code_flow.issue_registry.models import IssueInput, Provenance
 
-UNKNOWN_SOURCE = "unknown"
-
 
 def _clean_optional(value: str | None) -> str | None:
     if value is None:
@@ -26,7 +24,7 @@ def extract_provenance(issue: IssueInput) -> Provenance:
     """Extract normalized provenance metadata from an incoming issue."""
     title = issue.title.strip()
     description = issue.description.strip()
-    source = (issue.source or "").strip().lower() or UNKNOWN_SOURCE
+    source = issue.source.strip().lower()
     return Provenance(
         source=source,
         source_id=_clean_optional(issue.source_id),

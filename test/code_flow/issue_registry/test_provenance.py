@@ -34,11 +34,11 @@ def test_extract_provenance_normalizes_fields_and_hashes_content() -> None:
     )
 
 
-def test_extract_provenance_defaults_blank_fields() -> None:
+def test_extract_provenance_defaults_blank_optional_fields() -> None:
     issue = IssueInput(
         title="T",
         description="D",
-        source="   ",
+        source="github",
         source_id="  ",
         url=" ",
         reported_by="",
@@ -46,7 +46,7 @@ def test_extract_provenance_defaults_blank_fields() -> None:
 
     provenance = extract_provenance(issue)
 
-    assert provenance.source == "unknown"
+    assert provenance.source == "github"
     assert provenance.source_id is None
     assert provenance.url is None
     assert provenance.reported_by is None
@@ -55,16 +55,24 @@ def test_extract_provenance_defaults_blank_fields() -> None:
     assert provenance.content_hash == hashlib.sha256(b"T\nD").hexdigest()
 
 
-def test_missing_source_defaults_to_unknown() -> None:
-    provenance = extract_provenance(IssueInput(title="T", description="D"))
-    assert provenance.source == "unknown"
+def test_issue_input_requires_source() -> None:
+    with pytest.raises(ValidationError):
+        IssueInput(title="T", description="D")
+    with pytest.raises(ValidationError):
+        IssueInput(title="T", description="D", source="   ")
 
 
 def test_content_hash_is_stable_and_tracks_title_and_description() -> None:
-    base = extract_provenance(IssueInput(title="T", description="D"))
-    same = extract_provenance(IssueInput(title=" T ", description=" D "))
-    other_description = extract_provenance(IssueInput(title="T", description="D2"))
-    other_title = extract_provenance(IssueInput(title="T2", description="D"))
+    base = extract_provenance(IssueInput(title="T", description="D", source="github"))
+    same = extract_provenance(
+        IssueInput(title=" T ", description=" D ", source="github")
+    )
+    other_description = extract_provenance(
+        IssueInput(title="T", description="D2", source="github")
+    )
+    other_title = extract_provenance(
+        IssueInput(title="T2", description="D", source="github")
+    )
 
     assert base.content_hash == same.content_hash
     assert len({base.content_hash, other_description.content_hash, other_title.content_hash}) == 3
@@ -78,4 +86,4 @@ def test_issue_input_rejects_blank_title_or_description(
     title: str, description: str
 ) -> None:
     with pytest.raises(ValidationError):
-        IssueInput(title=title, description=description)
+        IssueInput(title=title, description=description, source="github")

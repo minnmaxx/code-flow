@@ -19,6 +19,7 @@ from code_flow.issue_registry import (
     IssueSummarizer,
     IssueSummary,
     MatchDecision,
+    build_issue_registry_model,
 )
 from code_flow.issue_registry.agents import SUMMARY_INSTRUCTIONS
 
@@ -58,8 +59,17 @@ def test_agents_construct_with_env_configured_model(
     )
     monkeypatch.setattr(config_loader, "ENV_DIR", env_dir)
 
-    assert IssueMatcher().agent is not None
-    assert IssueSummarizer().agent is not None
+    model = build_issue_registry_model()
+    assert IssueMatcher(model=model).agent is not None
+    assert IssueSummarizer(model=model).agent is not None
+
+
+@pytest.mark.parametrize("agent_cls", [IssueMatcher, IssueSummarizer])
+def test_agents_require_model(agent_cls) -> None:
+    with pytest.raises(ValueError, match="model is required"):
+        agent_cls()
+    with pytest.raises(ValueError, match="model is required"):
+        agent_cls(model=None)
 
 
 def test_matcher_skips_model_when_registry_is_empty() -> None:

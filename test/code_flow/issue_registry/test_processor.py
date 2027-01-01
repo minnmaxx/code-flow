@@ -228,6 +228,18 @@ def test_unknown_match_id_raises_and_leaves_repository_unchanged(
     assert calls == {"match": 1, "summary": 0}
 
 
+def test_processor_requires_matcher_and_summarizer(tmp_path: Path) -> None:
+    repository = IssueRepository(tmp_path / "issues.json")
+    calls = {"match": 0, "summary": 0}
+    matcher, summarizer = make_agents(calls)
+
+    with pytest.raises(ValueError, match="matcher is required"):
+        IssueProcessor(repository, summarizer=summarizer)
+
+    with pytest.raises(ValueError, match="summarizer is required"):
+        IssueProcessor(repository, matcher=matcher)
+
+
 def test_empty_batch_returns_no_outcomes_and_does_not_touch_repository(
     tmp_path: Path,
 ) -> None:

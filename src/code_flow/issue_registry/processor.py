@@ -5,11 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from code_flow.issue_registry.agents import (
-    IssueMatcher,
-    IssueSummarizer,
-    ModelSpec,
-)
+from code_flow.issue_registry.agents import IssueMatcher, IssueSummarizer
 from code_flow.issue_registry.errors import InvalidMatchError
 from code_flow.issue_registry.models import IssueInput, ProcessOutcome
 from code_flow.issue_registry.provenance import extract_provenance
@@ -30,11 +26,14 @@ class IssueProcessor:
         *,
         matcher: IssueMatcher | None = None,
         summarizer: IssueSummarizer | None = None,
-        model: ModelSpec = None,
     ) -> None:
+        if matcher is None:
+            raise ValueError("matcher is required")
+        if summarizer is None:
+            raise ValueError("summarizer is required")
         self.repository = repository
-        self.matcher = matcher or IssueMatcher(model=model)
-        self.summarizer = summarizer or IssueSummarizer(model=model)
+        self.matcher = matcher
+        self.summarizer = summarizer
 
     def process_issues(
         self, issues: Iterable[IssueInput | Mapping[str, Any]]

@@ -15,7 +15,7 @@ class IssueInput(BaseModel):
 
     title: NonEmptyStr
     description: NonEmptyStr
-    source: str | None = None
+    source: NonEmptyStr
     source_id: str | None = None
     url: str | None = None
     reported_by: str | None = None

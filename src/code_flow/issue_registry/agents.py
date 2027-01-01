@@ -8,7 +8,6 @@ from collections.abc import Sequence
 from pydantic_ai import Agent
 from pydantic_ai.models import KnownModelName, Model
 
-from code_flow.issue_registry.config import build_issue_registry_model
 from code_flow.issue_registry.models import (
     IssueInput,
     IssueRecord,
@@ -16,7 +15,7 @@ from code_flow.issue_registry.models import (
     MatchDecision,
 )
 
-ModelSpec = Model | KnownModelName | str | None
+ModelSpec = Model | KnownModelName | str
 
 DEFAULT_MATCH_CRITERIA = """\
 - Two issues match only when they describe the same underlying problem with the \
@@ -83,15 +82,16 @@ class IssueMatcher:
 
     def __init__(
         self,
-        model: ModelSpec = None,
+        model: ModelSpec | None = None,
         *,
         criteria: str = DEFAULT_MATCH_CRITERIA,
         name: str = "issue_matcher",
     ) -> None:
+        if model is None:
+            raise ValueError("model is required")
         self.criteria = criteria
-        agent_model = build_issue_registry_model() if model is None else model
         self._agent: Agent[object, MatchDecision] = Agent(
-            agent_model,
+            model,
             output_type=MatchDecision,
             instructions=_matcher_instructions(criteria),
             name=name,
@@ -117,11 +117,12 @@ class IssueSummarizer:
     """Agent that writes a concise summary for a new issue."""
 
     def __init__(
-        self, model: ModelSpec = None, *, name: str = "issue_summarizer"
+        self, model: ModelSpec | None = None, *, name: str = "issue_summarizer"
     ) -> None:
-        agent_model = build_issue_registry_model() if model is None else model
+        if model is None:
+            raise ValueError("model is required")
         self._agent: Agent[object, IssueSummary] = Agent(
-            agent_model,
+            model,
             output_type=IssueSummary,
             instructions=SUMMARY_INSTRUCTIONS,
             name=name,
