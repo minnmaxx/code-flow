@@ -30,6 +30,7 @@ framework exists.
 This skill runs on the top coding model of your harness: in Claude Code,
 Opus or a more capable model (Opus 4.8 or newer, Opus 5, Fable, Mythos);
 in Codex, the frontier coding model at high or xhigh reasoning effort.
+in Antigravity, the frontier coding model at high or xhigh reasoning effort.
 Discovery decides which parts of a codebase get a contract, and a wrong
 contract costs every later session. Your system prompt names your model.
 
