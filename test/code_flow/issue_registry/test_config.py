@@ -1,20 +1,27 @@
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import pytest
 from pydantic_ai.models.openai import OpenAIChatModel
 
+from code_flow import config_loader
 from code_flow.issue_registry import (
     ENV_API_KEY,
     ENV_BASE_URL,
     ENV_MODEL,
     ConfigurationError,
     build_issue_registry_model,
+    get_env_dict,
     get_llm_settings,
-    load_env_file,
 )
+
+
+def write_env_file(path: Path, values: dict[str, str]) -> None:
+    path.write_text(
+        "".join(f"{key}={value}\n" for key, value in values.items()),
+        encoding="utf-8",
+    )
 
 
 def test_get_llm_settings_reads_environment() -> None:
@@ -70,20 +77,74 @@ def test_build_model_uses_configured_endpoint_and_model() -> None:
     assert model.provider.client.api_key == "secret-key"
 
 
-def test_load_env_file_loads_missing_values_without_overriding(
+def test_get_env_dict_merges_env_and_secret_files(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    env_file = tmp_path / "test.env"
-    env_file.write_text(
-        f"{ENV_BASE_URL}=http://file/v1\n"
-        f"{ENV_API_KEY}=file-key\n"
-        f"{ENV_MODEL}=file-model\n",
-        encoding="utf-8",
+    write_env_file(
+        tmp_path / "test.env",
+        {ENV_BASE_URL: "http://file/v1", ENV_MODEL: "file-model"},
     )
-    monkeypatch.delenv(ENV_MODEL, raising=False)
-    monkeypatch.setenv(ENV_BASE_URL, "http://existing/v1")
+    write_env_file(tmp_path / "test.secret.env", {ENV_API_KEY: "file-key"})
+    monkeypatch.setattr(config_loader, "ENV_DIR", tmp_path)
 
-    load_env_file(env_file)
+    assert get_env_dict("test") == {
+        ENV_BASE_URL: "http://file/v1",
+        ENV_MODEL: "file-model",
+        ENV_API_KEY: "file-key",
+    }
 
-    assert os.environ[ENV_MODEL] == "file-model"
-    assert os.environ[ENV_BASE_URL] == "http://existing/v1"
+
+def test_get_llm_settings_reads_selected_env_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_env_file(
+        tmp_path / "test.env",
+        {ENV_BASE_URL: "http://test/v1", ENV_MODEL: "test-model"},
+    )
+    write_env_file(tmp_path / "test.secret.env", {ENV_API_KEY: "test-key"})
+    write_env_file(
+        tmp_path / "local_sit.env",
+        {ENV_BASE_URL: "http://local/v1", ENV_MODEL: "local-model"},
+    )
+    write_env_file(tmp_path / "local_sit.secret.env", {ENV_API_KEY: "local-key"})
+    monkeypatch.setattr(config_loader, "ENV_DIR", tmp_path)
+
+    test_settings = get_llm_settings("test")
+    local_settings = get_llm_settings("local_sit")
+
+    assert test_settings.base_url == "http://test/v1"
+    assert test_settings.model == "test-model"
+    assert test_settings.api_key.get_secret_value() == "test-key"
+    assert local_settings.base_url == "http://local/v1"
+    assert local_settings.model == "local-model"
+    assert local_settings.api_key.get_secret_value() == "local-key"
+
+
+def test_process_environment_is_ignored(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_env_file(
+        tmp_path / "test.env",
+        {ENV_BASE_URL: "http://file/v1", ENV_MODEL: "file-model"},
+    )
+    write_env_file(tmp_path / "test.secret.env", {ENV_API_KEY: "file-key"})
+    monkeypatch.setattr(config_loader, "ENV_DIR", tmp_path)
+    monkeypatch.setenv(ENV_BASE_URL, "http://terminal/v1")
+    monkeypatch.setenv(ENV_API_KEY, "terminal-key")
+    monkeypatch.setenv(ENV_MODEL, "terminal-model")
+
+    settings = get_llm_settings("test")
+
+    assert settings.base_url == "http://file/v1"
+    assert settings.model == "file-model"
+    assert settings.api_key.get_secret_value() == "file-key"
+
+
+def test_missing_environment_raises_file_not_found(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    write_env_file(tmp_path / "test.env", {ENV_MODEL: "file-model"})
+    monkeypatch.setattr(config_loader, "ENV_DIR", tmp_path)
+
+    with pytest.raises(FileNotFoundError, match="Available environments: test"):
+        get_env_dict("local_sit")

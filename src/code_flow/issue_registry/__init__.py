@@ -1,5 +1,6 @@
 """Deterministic issue registry for deduplicating and tracking reported issues."""
 
+from code_flow.config_loader import DEFAULT_ENV, get_env_dict
 from code_flow.issue_registry.agents import (
     DEFAULT_MATCH_CRITERIA,
     IssueMatcher,
@@ -14,7 +15,6 @@ from code_flow.issue_registry.config import (
     LlmSettings,
     build_issue_registry_model,
     get_llm_settings,
-    load_env_file,
 )
 from code_flow.issue_registry.errors import (
     ConfigurationError,
@@ -36,6 +36,7 @@ from code_flow.issue_registry.provenance import extract_provenance
 from code_flow.issue_registry.store import ID_PREFIX, IssueRepository
 
 __all__ = [
+    "DEFAULT_ENV",
     "DEFAULT_MATCH_CRITERIA",
     "ENV_API_KEY",
     "ENV_BASE_URL",
@@ -61,6 +62,6 @@ __all__ = [
     "build_match_prompt",
     "build_summary_prompt",
     "extract_provenance",
+    "get_env_dict",
     "get_llm_settings",
-    "load_env_file",
 ]

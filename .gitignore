@@ -156,11 +156,13 @@ activemq-data/
 .env
 .envrc
 .venv
-env/
+# env/ - used to store .env environment files
 venv/
 ENV/
 env.bak/
 venv.bak/
+# Secrets live in env/{env}.secret.env and are never committed
+**/*.secret.env
 
 # Conda environments
 conda-meta/

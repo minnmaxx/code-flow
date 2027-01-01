@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 from pydantic_ai.messages import ModelMessage
@@ -7,7 +9,9 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.models.test import TestModel
 
 from _support import last_user_payload, output_response
+from code_flow import config_loader
 from code_flow.issue_registry import (
+    DEFAULT_ENV,
     DEFAULT_MATCH_CRITERIA,
     IssueInput,
     IssueMatcher,
@@ -38,10 +42,21 @@ def make_record() -> IssueRecord:
     )
 
 
-def test_agents_construct_with_env_configured_model(monkeypatch) -> None:
-    monkeypatch.setenv("ISSUE_REGISTRY_LLM_BASE_URL", "http://localhost:9000/v1")
-    monkeypatch.setenv("ISSUE_REGISTRY_LLM_API_KEY", "test-key")
-    monkeypatch.setenv("ISSUE_REGISTRY_LLM_MODEL", "test-model")
+def test_agents_construct_with_env_configured_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env_dir = tmp_path / "env"
+    env_dir.mkdir()
+    (env_dir / f"{DEFAULT_ENV}.env").write_text(
+        "ISSUE_REGISTRY_LLM_BASE_URL=http://localhost:9000/v1\n"
+        "ISSUE_REGISTRY_LLM_MODEL=test-model\n",
+        encoding="utf-8",
+    )
+    (env_dir / f"{DEFAULT_ENV}.secret.env").write_text(
+        "ISSUE_REGISTRY_LLM_API_KEY=test-key\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(config_loader, "ENV_DIR", env_dir)
 
     assert IssueMatcher().agent is not None
     assert IssueSummarizer().agent is not None
