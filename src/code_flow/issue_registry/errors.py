@@ -5,6 +5,10 @@ class IssueRegistryError(Exception):
     """Base error for issue registry failures."""
 
 
+class ConfigurationError(IssueRegistryError):
+    """Raised when required issue registry configuration is missing."""
+
+
 class IssueNotFoundError(IssueRegistryError):
     """Raised when an issue id does not exist in the repository."""
 

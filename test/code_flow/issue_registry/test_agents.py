@@ -38,7 +38,11 @@ def make_record() -> IssueRecord:
     )
 
 
-def test_agents_construct_without_model_configuration() -> None:
+def test_agents_construct_with_env_configured_model(monkeypatch) -> None:
+    monkeypatch.setenv("ISSUE_REGISTRY_LLM_BASE_URL", "http://localhost:9000/v1")
+    monkeypatch.setenv("ISSUE_REGISTRY_LLM_API_KEY", "test-key")
+    monkeypatch.setenv("ISSUE_REGISTRY_LLM_MODEL", "test-model")
+
     assert IssueMatcher().agent is not None
     assert IssueSummarizer().agent is not None
 

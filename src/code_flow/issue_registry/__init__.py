@@ -7,7 +7,17 @@ from code_flow.issue_registry.agents import (
     build_match_prompt,
     build_summary_prompt,
 )
+from code_flow.issue_registry.config import (
+    ENV_API_KEY,
+    ENV_BASE_URL,
+    ENV_MODEL,
+    LlmSettings,
+    build_issue_registry_model,
+    get_llm_settings,
+    load_env_file,
+)
 from code_flow.issue_registry.errors import (
+    ConfigurationError,
     InvalidMatchError,
     IssueNotFoundError,
     IssueRegistryError,
@@ -27,7 +37,11 @@ from code_flow.issue_registry.store import ID_PREFIX, IssueRepository
 
 __all__ = [
     "DEFAULT_MATCH_CRITERIA",
+    "ENV_API_KEY",
+    "ENV_BASE_URL",
+    "ENV_MODEL",
     "ID_PREFIX",
+    "ConfigurationError",
     "InvalidMatchError",
     "IssueInput",
     "IssueMatcher",
@@ -38,11 +52,15 @@ __all__ = [
     "IssueRepository",
     "IssueSummarizer",
     "IssueSummary",
+    "LlmSettings",
     "MatchDecision",
     "ProcessOutcome",
     "Provenance",
     "RepositorySnapshot",
+    "build_issue_registry_model",
     "build_match_prompt",
     "build_summary_prompt",
     "extract_provenance",
+    "get_llm_settings",
+    "load_env_file",
 ]

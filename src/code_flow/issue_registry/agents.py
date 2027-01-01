@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from pydantic_ai import Agent
 from pydantic_ai.models import KnownModelName, Model
 
+from code_flow.issue_registry.config import build_issue_registry_model
 from code_flow.issue_registry.models import (
     IssueInput,
     IssueRecord,
@@ -88,8 +89,9 @@ class IssueMatcher:
         name: str = "issue_matcher",
     ) -> None:
         self.criteria = criteria
+        agent_model = build_issue_registry_model() if model is None else model
         self._agent: Agent[object, MatchDecision] = Agent(
-            model,
+            agent_model,
             output_type=MatchDecision,
             instructions=_matcher_instructions(criteria),
             name=name,
@@ -117,8 +119,9 @@ class IssueSummarizer:
     def __init__(
         self, model: ModelSpec = None, *, name: str = "issue_summarizer"
     ) -> None:
+        agent_model = build_issue_registry_model() if model is None else model
         self._agent: Agent[object, IssueSummary] = Agent(
-            model,
+            agent_model,
             output_type=IssueSummary,
             instructions=SUMMARY_INSTRUCTIONS,
             name=name,
