@@ -1,0 +1,48 @@
+"""Deterministic issue registry for deduplicating and tracking reported issues."""
+
+from code_flow.issue_registry.agents import (
+    DEFAULT_MATCH_CRITERIA,
+    IssueMatcher,
+    IssueSummarizer,
+    build_match_prompt,
+    build_summary_prompt,
+)
+from code_flow.issue_registry.errors import (
+    InvalidMatchError,
+    IssueNotFoundError,
+    IssueRegistryError,
+)
+from code_flow.issue_registry.models import (
+    IssueInput,
+    IssueRecord,
+    IssueSummary,
+    MatchDecision,
+    ProcessOutcome,
+    Provenance,
+    RepositorySnapshot,
+)
+from code_flow.issue_registry.processor import IssueProcessor
+from code_flow.issue_registry.provenance import extract_provenance
+from code_flow.issue_registry.store import ID_PREFIX, IssueRepository
+
+__all__ = [
+    "DEFAULT_MATCH_CRITERIA",
+    "ID_PREFIX",
+    "InvalidMatchError",
+    "IssueInput",
+    "IssueMatcher",
+    "IssueNotFoundError",
+    "IssueProcessor",
+    "IssueRecord",
+    "IssueRegistryError",
+    "IssueRepository",
+    "IssueSummarizer",
+    "IssueSummary",
+    "MatchDecision",
+    "ProcessOutcome",
+    "Provenance",
+    "RepositorySnapshot",
+    "build_match_prompt",
+    "build_summary_prompt",
+    "extract_provenance",
+]
