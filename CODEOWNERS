@@ -1,0 +1,15 @@
+# Tamper-protected paths require maintainer review (AGENTS.md C6, C7, M3).
+/AGENTS.md @minnmaxx
+/AGENTS.project.md @minnmaxx
+/CLAUDE.md @minnmaxx
+/CODEOWNERS @minnmaxx
+/Makefile @minnmaxx
+/pyproject.toml @minnmaxx
+/.ratchet-counters @minnmaxx
+/.ratchet-baseline @minnmaxx
+/.mutation-targets @minnmaxx
+/.claude/settings.json @minnmaxx
+/.githooks/ @minnmaxx
+/.github/workflows/ @minnmaxx
+/scripts/ @minnmaxx
+/test/instruction_gate_test.py @minnmaxx
