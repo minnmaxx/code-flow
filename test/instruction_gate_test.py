@@ -3,8 +3,9 @@
 Verifies that every symbol and path cited by a contract in AGENTS.project.md
 exists where claimed, AGENTS.md stays portable, always-loaded instruction
 files stay within the word budget, cited commit hashes exist in git history,
-knowledge files hold no private data, docs cite valid rule IDs, and grep
-gates enforce contract Never clauses across non-test source files.
+knowledge files hold no private data, docs cite valid rule IDs, project
+commands always invoke .venv, and grep gates enforce contract Never clauses
+across non-test source files.
 """
 
 from __future__ import annotations
@@ -19,11 +20,11 @@ from pathlib import Path
 import pytest
 
 # ---- config ---------------------------------------------------------------
-REPO = Path(__file__).resolve().parents[1]
-SRC_DIR = "src"
-SOURCE_EXT = (".py",)
-TEST_DIRS = {"tests", "test", "__tests__"}
-FORBIDDEN_IN_CORE = [
+REPO: Path = Path(__file__).resolve().parents[1]
+SRC_DIR: str = "src"
+SOURCE_EXT: tuple[str, ...] = (".py",)
+TEST_DIRS: set[str] = {"tests", "test", "__tests__"}
+FORBIDDEN_IN_CORE: list[str] = [
     "code-flow",
     "code_flow",
     "issue_registry",
@@ -33,16 +34,30 @@ FORBIDDEN_IN_CORE = [
     SRC_DIR,
     "agents/project",
 ]
-WORD_BUDGET = 3000
-MIN_CONTRACTS = 4
-ALWAYS_LOADED = ["AGENTS.md", "AGENTS.project.md", "CLAUDE.md"]
-KNOWLEDGE_FILES = [
+WORD_BUDGET: int = 3000
+MIN_CONTRACTS: int = 4
+ALWAYS_LOADED: list[str] = ["AGENTS.md", "AGENTS.project.md", "CLAUDE.md"]
+KNOWLEDGE_FILES: list[str] = [
     "agents/project/domain-context.md",
     "agents/project/glossary.md",
     "agents/project/out-of-scope.md",
     "agents/generic/agent-workflows.md",
 ]
-DOCS_PATHS = ["README.md", "docs"]
+DOCS_PATHS: list[str] = ["README.md", "docs"]
+VENV_COMMAND_FILES: list[str] = [
+    "Makefile",
+    ".githooks/pre-commit",
+    "scripts/gap-trap.conf",
+    ".ratchet-counters",
+    ".mutation-targets",
+]
+VENV_DOC_FILES: list[str] = [
+    "AGENTS.project.md",
+    "agents/project/testing.md",
+]
+NON_VENV_CMD_RE: re.Pattern[str] = re.compile(
+    r"(?<![\w./-])(?<!-m )(?:uv\s+run|python3?(?:\.\d+)?|pytest|mypy|ruff)(?!\\?\.(?:ini|toml))\b"
+)
 GREP_GATES: list[tuple[str, re.Pattern[str], Callable[[str], bool]]] = [
     (
         "Config: no process env reads or load_dotenv in src",
@@ -77,8 +92,8 @@ GREP_GATES: list[tuple[str, re.Pattern[str], Callable[[str], bool]]] = [
 ]
 # ---- end config -----------------------------------------------------------
 
-SRC = REPO / SRC_DIR
-FIELD_RE = re.compile(r"^(Owns|Path|Never|Gate):")
+SRC: Path = REPO / SRC_DIR
+FIELD_RE: re.Pattern[str] = re.compile(r"^(Owns|Path|Never|Gate):")
 
 
 def read(p: Path) -> str:
@@ -94,7 +109,7 @@ def source_files() -> list[Path]:
 
 
 def is_test_path(p: Path) -> bool:
-    rel = p.relative_to(SRC)
+    rel: Path = p.relative_to(SRC)
     return (
         any(part in TEST_DIRS for part in rel.parts)
         or p.name.startswith("test_")
@@ -103,13 +118,16 @@ def is_test_path(p: Path) -> bool:
 
 
 def parse_contracts(md: str) -> list[tuple[str, str]]:
-    section = (
+    section: str = (
         md.split("## Architecture contracts", 1)[1].split("\n## ", 1)[0]
         if "## Architecture contracts" in md
         else ""
     )
     out: list[tuple[str, str]] = []
     for block in section.split("\n### ")[1:]:
+        name: str
+        _: str
+        body: str
         name, _, body = block.partition("\n")
         out.append((name.strip(), body))
     return out
@@ -118,9 +136,9 @@ def parse_contracts(md: str) -> list[tuple[str, str]]:
 def fold_fields(body: str) -> list[str]:
     """Fold wrapped markdown lines back into the contract field they continue."""
     out: list[str] = []
-    open_field = False
+    open_field: bool = False
     for raw in body.splitlines():
-        line = raw.strip()
+        line: str = raw.strip()
         if not line:
             open_field = False
         elif FIELD_RE.match(line):
@@ -137,7 +155,7 @@ def backtick_tokens(line: str) -> list[str]:
 
 def text_under(rel: str) -> str:
     """Return source text under a repo-relative file or directory."""
-    p = REPO / rel
+    p: Path = REPO / rel
     if not p.exists():
         return ""
     if p.is_dir():
@@ -148,10 +166,12 @@ def text_under(rel: str) -> str:
 
 
 def test_contracts_have_all_four_lines() -> None:
-    contracts = parse_contracts(read(REPO / "AGENTS.project.md"))
+    contracts: list[tuple[str, str]] = parse_contracts(
+        read(REPO / "AGENTS.project.md")
+    )
     assert len(contracts) >= MIN_CONTRACTS
     for name, body in contracts:
-        fields = fold_fields(body)
+        fields: list[str] = fold_fields(body)
         for field in ("Owns:", "Path:", "Never:", "Gate:"):
             assert any(line.startswith(field) for line in fields), (
                 f"{name} missing {field}"
@@ -159,32 +179,36 @@ def test_contracts_have_all_four_lines() -> None:
 
 
 def test_every_symbol_and_path_in_contracts_exists() -> None:
-    contracts = parse_contracts(read(REPO / "AGENTS.project.md"))
-    non_test_source = "\n".join(
+    contracts: list[tuple[str, str]] = parse_contracts(
+        read(REPO / "AGENTS.project.md")
+    )
+    non_test_source: str = "\n".join(
         read(p) for p in source_files() if not is_test_path(p)
     )
-    checked_overall = 0
+    checked_overall: int = 0
     for name, body in contracts:
-        lines = [
+        lines: list[str] = [
             line
             for line in fold_fields(body)
             if line.startswith(("Path:", "Gate:"))
         ]
-        checked = 0
+        checked: int = 0
         for line in lines:
-            tokens = backtick_tokens(line)
-            paths = [t for t in tokens if "/" in t]
-            symbols = [t for t in tokens if "/" not in t]
+            tokens: list[str] = backtick_tokens(line)
+            paths: list[str] = [t for t in tokens if "/" in t]
+            symbols: list[str] = [t for t in tokens if "/" not in t]
             for token in paths:
                 assert (REPO / token).exists(), f"{name}: path {token} missing"
                 checked += 1
-            scoped = line.startswith("Path:") and bool(paths)
-            haystack = (
+            scoped: bool = line.startswith("Path:") and bool(paths)
+            haystack: str = (
                 "\n".join(text_under(p) for p in paths)
                 if scoped
                 else non_test_source
             )
-            where = ", ".join(paths) if scoped else f"{SRC_DIR} (non-test files)"
+            where: str = (
+                ", ".join(paths) if scoped else f"{SRC_DIR} (non-test files)"
+            )
             for token in symbols:
                 assert re.search(rf"\b{re.escape(token)}\b", haystack), (
                     f"{name}: symbol {token} not found in {where}"
@@ -198,7 +222,7 @@ def test_every_symbol_and_path_in_contracts_exists() -> None:
 
 
 def test_core_is_portable() -> None:
-    core = read(REPO / "AGENTS.md").lower()
+    core: str = read(REPO / "AGENTS.md").lower()
     for token in FORBIDDEN_IN_CORE:
         assert token.lower() not in core, f'AGENTS.md contains "{token}"'
 
@@ -208,13 +232,13 @@ def test_always_loaded_files_within_word_budget() -> None:
         assert (REPO / f).exists(), (
             f"{f} is missing; the budget would fall for free"
         )
-    total = sum(len(read(REPO / f).split()) for f in ALWAYS_LOADED)
+    total: int = sum(len(read(REPO / f).split()) for f in ALWAYS_LOADED)
     assert total <= WORD_BUDGET, f"combined {total} words > budget {WORD_BUDGET}"
 
 
 def test_cited_commit_hashes_exist() -> None:
-    md = read(REPO / "agents/project/domain-context.md")
-    hashes = sorted(
+    md: str = read(REPO / "agents/project/domain-context.md")
+    hashes: list[str] = sorted(
         {
             h
             for h in re.findall(r"\b[0-9a-f]{7,40}\b", md)
@@ -223,7 +247,7 @@ def test_cited_commit_hashes_exist() -> None:
     )
     assert len(hashes) > 0, "no commit hashes found in domain-context.md"
     for h in hashes:
-        r = subprocess.run(
+        r: subprocess.CompletedProcess[bytes] = subprocess.run(
             ["git", "cat-file", "-e", f"{h}^{{commit}}"],
             cwd=REPO,
             capture_output=True,
@@ -233,13 +257,13 @@ def test_cited_commit_hashes_exist() -> None:
 
 
 def test_knowledge_files_hold_no_private_data() -> None:
-    scanned = 0
+    scanned: int = 0
     for f in KNOWLEDGE_FILES:
-        p = REPO / f
+        p: Path = REPO / f
         if not p.exists():
             continue
         scanned += 1
-        text = read(p)
+        text: str = read(p)
         assert not re.search(
             r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b", text
         ), f"{f} contains an IP address"
@@ -250,13 +274,13 @@ def test_knowledge_files_hold_no_private_data() -> None:
 
 
 def test_docs_cite_rule_ids_that_exist() -> None:
-    valid = set(
+    valid: set[str] = set(
         re.findall(r"^- ([IPCM]\d+)\.", read(REPO / "AGENTS.md"), re.MULTILINE)
     )
     assert len(valid) > 0
     doc_files: list[Path] = []
     for rel in DOCS_PATHS:
-        target = REPO / rel
+        target: Path = REPO / rel
         if target.is_file():
             doc_files.append(target)
         elif target.is_dir():
@@ -275,17 +299,21 @@ def test_docs_cite_rule_ids_that_exist() -> None:
 
 def _strip_comments(code: str) -> str:
     """Blank out comments while leaving strings and line positions intact."""
-    lines = code.splitlines(keepends=True)
+    lines: list[str] = code.splitlines(keepends=True)
     try:
-        tokens = list(tokenize.generate_tokens(io.StringIO(code).readline))
+        tokens: list[tokenize.TokenInfo] = list(
+            tokenize.generate_tokens(io.StringIO(code).readline)
+        )
     except (tokenize.TokenError, SyntaxError, IndentationError):
         return re.sub(r"(?m)^\s*#.*$", "", code)
     for tok in tokens:
         if tok.type != tokenize.COMMENT:
             continue
+        row: int
+        col: int
         row, col = tok.start
-        end_col = tok.end[1]
-        line = lines[row - 1]
+        end_col: int = tok.end[1]
+        line: str = lines[row - 1]
         lines[row - 1] = line[:col] + " " * (end_col - col) + line[end_col:]
     return "".join(lines)
 
@@ -312,9 +340,42 @@ def test_grep_gate(
     pattern: re.Pattern[str],
     exempt: Callable[[str], bool],
 ) -> None:
-    offenders = [
+    offenders: list[str] = [
         rel
         for rel, code in _code_files()
         if not exempt(rel) and pattern.search(code)
     ]
     assert offenders == [], f"{name}: {offenders}"
+
+
+def test_project_commands_use_venv() -> None:
+    scanned: int = 0
+    offenders: list[str] = []
+    for rel in VENV_COMMAND_FILES:
+        path: Path = REPO / rel
+        assert path.exists(), f"{rel} is missing"
+        scanned += 1
+        for lineno, raw in enumerate(read(path).splitlines(), start=1):
+            stripped: str = raw.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            code_part: str = stripped.split("#", 1)[0]
+            if NON_VENV_CMD_RE.search(code_part):
+                offenders.append(f"{rel}:{lineno}: {stripped}")
+    for rel in VENV_DOC_FILES:
+        path = REPO / rel
+        assert path.exists(), f"{rel} is missing"
+        scanned += 1
+        in_block: bool = False
+        for lineno, raw in enumerate(read(path).splitlines(), start=1):
+            stripped = raw.strip()
+            if stripped.startswith("```"):
+                in_block = not in_block
+                continue
+            if not in_block or not stripped or stripped.startswith("#"):
+                continue
+            code_part = stripped.split("#", 1)[0]
+            if NON_VENV_CMD_RE.search(code_part):
+                offenders.append(f"{rel}:{lineno}: {stripped}")
+    assert scanned == len(VENV_COMMAND_FILES) + len(VENV_DOC_FILES)
+    assert offenders == [], f"Commands must use .venv: {offenders}"

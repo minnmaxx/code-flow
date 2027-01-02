@@ -31,7 +31,10 @@ Gate: `test/instruction_gate_test.py` (no Provenance construction or hashlib cal
 
 ## Project rules
 
-- Run commands from the repository root (`.`). Run `git config core.hooksPath .githooks` once per clone so the pre-commit gates exist.
+- Run commands from the repository root (`.`). Always use `.venv` (`.venv/bin/python`, `.venv/bin/pytest`, `.venv/bin/mypy`, `.venv/bin/ruff`) for Python execution, testing, linting, and type checking; host Python lacks project dependencies and the pinned runtime. Gate: `test/instruction_gate_test.py` (`test_project_commands_use_venv`).
+- All variables and functions must be typed; unannotated bindings hide interface and state assumptions. Gate: `.venv/bin/mypy --disallow-untyped-defs` on `src` and gate scripts; `scripts/ratchet.sh` (`untyped_functions`, `untyped_variables`).
+- Do not use union of types for an input unless explicitly approved; polymorphic inputs complicate call-site contracts. Gate: `scripts/ratchet.sh` (`union_input_params`; raising `.ratchet-baseline` requires `CODEOWNERS` review and a commit-message reason per C7).
+- Run `git config core.hooksPath .githooks` once per clone so the pre-commit gates exist.
 - Prose people read (docs, commit bodies, PR and issue bodies, review
   comments) follows P10; when the slop-mop skill is installed, write it
   with that skill and run its detect mode for prose reviews, on the
@@ -44,11 +47,12 @@ Gate: `test/instruction_gate_test.py` (no Provenance construction or hashlib cal
 ## Verification
 
 ```
-make gates                                    # unit tests, instruction gate, mypy on src, ratchet (ruff + test mypy)
-make gates-fast                               # instruction gate, ratchet, mypy on src
-uv run pytest
-uv run mypy src test/instruction_gate_test.py
-sh scripts/ratchet.sh                         # holds ruff, test mypy, length, mock, and assertion counts
+make gates                                    # unit tests, instruction gate, strict mypy on src/gates, ratchet
+make gates-fast                               # instruction gate, ratchet, strict mypy on src/gates
+.venv/bin/pytest
+.venv/bin/mypy --disallow-untyped-defs --disallow-incomplete-defs src test/instruction_gate_test.py scripts/type-gate-check.py
+.venv/bin/ruff check src test scripts/type-gate-check.py
+sh scripts/ratchet.sh                         # holds ruff, mypy, length, mock, assertion, typing, and union-input counts
 ```
 
 Per commit and before handing off, `sh scripts/stop-gate.sh` (the gates

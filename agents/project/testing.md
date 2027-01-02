@@ -27,7 +27,7 @@ Read before writing or changing tests.
 ## Commands
 
 ```bash
-uv run pytest
+.venv/bin/pytest
 ```
 
 ## Traps that have burned agents

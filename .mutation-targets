@@ -1,5 +1,5 @@
 # Mutation smoke targets: file|from|to|test command
-src/code_flow/config_loader.py|if not found_files:|if False:|uv run --quiet pytest test/code_flow/issue_registry/test_config.py
-src/code_flow/issue_registry/config.py|if not value:|if False:|uv run --quiet pytest test/code_flow/issue_registry/test_config.py
-src/code_flow/issue_registry/processor.py|if matched_issue_id not in known_ids:|if False:|uv run --quiet pytest test/code_flow/issue_registry/test_processor.py
-src/code_flow/issue_registry/store.py|if provenance in record.provenances:|if False:|uv run --quiet pytest test/code_flow/issue_registry/test_store.py
+src/code_flow/config_loader.py|if not found_files:|if False:|.venv/bin/pytest -q test/code_flow/issue_registry/test_config.py
+src/code_flow/issue_registry/config.py|if not value:|if False:|.venv/bin/pytest -q test/code_flow/issue_registry/test_config.py
+src/code_flow/issue_registry/processor.py|if matched_issue_id not in known_ids:|if False:|.venv/bin/pytest -q test/code_flow/issue_registry/test_processor.py
+src/code_flow/issue_registry/store.py|if provenance in record.provenances:|if False:|.venv/bin/pytest -q test/code_flow/issue_registry/test_store.py
