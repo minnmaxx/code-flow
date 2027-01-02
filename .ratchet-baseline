@@ -7,3 +7,6 @@ ruff_UP012 1
 ruff_UP017 2
 ruff_other 0
 mypy_test_errors 3
+untyped_functions 7
+untyped_variables 164
+union_input_params 13

@@ -1,10 +1,13 @@
 # Ratchet counters (name<TAB>command). Each command must exit 0 and print one whole number.
-files_over_400	uv run --quiet python -c 'import pathlib, subprocess; files = subprocess.check_output(["git", "ls-files", "src", "test"], text=True).splitlines(); print(sum(1 for f in files if f.endswith(".py") and pathlib.Path(f).exists() and sum(1 for _ in pathlib.Path(f).open(encoding="utf-8")) > 400))'
+files_over_400	.venv/bin/python -c 'import pathlib, subprocess; files = subprocess.check_output(["git", "ls-files", "src", "test"], text=True).splitlines(); print(sum(1 for f in files if f.endswith(".py") and pathlib.Path(f).exists() and sum(1 for _ in pathlib.Path(f).open(encoding="utf-8")) > 400))'
 internal_module_mocks	{ git ls-files 'test/*.py' 'test/**/*.py' | xargs grep -lE 'monkeypatch\.setattr\((code_flow|config_loader|issue_registry)|patch\(["'\'']code_flow' || true; } | wc -l | tr -d ' '
 weak_assertions	{ git ls-files 'test/*.py' 'test/**/*.py' | xargs grep -hE '^[[:space:]]*assert[[:space:]]+(.+[[:space:]]+is[[:space:]]+not[[:space:]]+None|[A-Za-z_][A-Za-z0-9_.]*)[[:space:]]*$' || true; } | wc -l | tr -d ' '
 fixed_sleeps	{ git ls-files 'test/*.py' 'test/**/*.py' | xargs grep -hE '(time|asyncio)\.sleep\(' || true; } | wc -l | tr -d ' '
-ruff_I001	out=$(uv run --quiet ruff check --output-format json src test); rc=$?; [ "$rc" -le 1 ] && printf '%s\n' "$out" | jq '[.[] | select(.code == "I001")] | length'
-ruff_UP012	out=$(uv run --quiet ruff check --output-format json src test); rc=$?; [ "$rc" -le 1 ] && printf '%s\n' "$out" | jq '[.[] | select(.code == "UP012")] | length'
-ruff_UP017	out=$(uv run --quiet ruff check --output-format json src test); rc=$?; [ "$rc" -le 1 ] && printf '%s\n' "$out" | jq '[.[] | select(.code == "UP017")] | length'
-ruff_other	out=$(uv run --quiet ruff check --output-format json src test); rc=$?; [ "$rc" -le 1 ] && printf '%s\n' "$out" | jq '[.[] | select(.code != "I001" and .code != "UP012" and .code != "UP017")] | length'
-mypy_test_errors	out=$(uv run --quiet mypy --no-error-summary --hide-error-context src test); rc=$?; [ "$rc" -le 1 ] && { printf '%s\n' "$out" | grep -c ': error:' || true; }
+ruff_I001	out=$(.venv/bin/ruff check --output-format json src test); rc=$?; [ "$rc" -le 1 ] && printf '%s\n' "$out" | jq '[.[] | select(.code == "I001")] | length'
+ruff_UP012	out=$(.venv/bin/ruff check --output-format json src test); rc=$?; [ "$rc" -le 1 ] && printf '%s\n' "$out" | jq '[.[] | select(.code == "UP012")] | length'
+ruff_UP017	out=$(.venv/bin/ruff check --output-format json src test); rc=$?; [ "$rc" -le 1 ] && printf '%s\n' "$out" | jq '[.[] | select(.code == "UP017")] | length'
+ruff_other	out=$(.venv/bin/ruff check --output-format json src test); rc=$?; [ "$rc" -le 1 ] && printf '%s\n' "$out" | jq '[.[] | select(.code != "I001" and .code != "UP012" and .code != "UP017")] | length'
+mypy_test_errors	out=$(.venv/bin/mypy --no-error-summary --hide-error-context src test); rc=$?; [ "$rc" -le 1 ] && { printf '%s\n' "$out" | grep -c ': error:' || true; }
+untyped_functions	.venv/bin/python scripts/type-gate-check.py untyped-functions
+untyped_variables	.venv/bin/python scripts/type-gate-check.py untyped-variables
+union_input_params	.venv/bin/python scripts/type-gate-check.py union-inputs
